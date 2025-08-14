@@ -2,9 +2,10 @@ package dio.spring_security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractAuthenticationFilterConfigurer;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -16,17 +17,19 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity // Habilita a segurança web do Spring
 public class WebSecurityConfig {
-
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.disable()) // Desabilita CSRF para APIs REST stateless
+                .csrf(AbstractHttpConfigurer::disable) // Desabilita CSRF para APIs REST stateless
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/public/**").permitAll() // Permite acesso público a URLs que começam com /public
-                        .requestMatchers("/admin/**").hasRole("ADMIN") // Apenas usuários com ROLE_ADMIN podem acessar /admin
+                        .requestMatchers("/").permitAll()
+                        .requestMatchers("/login").permitAll()
+                        .requestMatchers("/admins").hasAnyRole("ADMIN")
+                        .requestMatchers("/users").hasAnyRole("USER", "ADMIN")
                         .anyRequest().authenticated() // Todas as outras requisições exigem autenticação
                 )
-                .httpBasic(Customizer.withDefaults()); // Habilita autenticação HTTP Basic
+                .formLogin(AbstractAuthenticationFilterConfigurer::permitAll
+                );
 
         return http.build();
     }
@@ -43,12 +46,12 @@ public class WebSecurityConfig {
     public UserDetailsService userDetailsService() {
         UserDetails user = User.builder()
                 .username("user")
-                .password(passwordEncoder().encode("password"))
+                .password(passwordEncoder().encode("user123"))
                 .roles("USER")
                 .build();
         UserDetails admin = User.builder()
                 .username("admin")
-                .password(passwordEncoder().encode("adminpass"))
+                .password(passwordEncoder().encode("master123"))
                 .roles("ADMIN", "USER")
                 .build();
         return new InMemoryUserDetailsManager(user, admin);
